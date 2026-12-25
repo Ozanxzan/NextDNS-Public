@@ -8,6 +8,12 @@
  * chart request. If a time-series request is rejected by the NextDNS API,
  * the public dashboard remains ONLINE and simply falls back to a single
  * aggregate chart point.
+ *
+ * The "cumulative" range (since 19 Nov 2026, added 26 Dec 2026) reads our
+ * own counter from the CUMULATIVE KV namespace instead of a NextDNS window,
+ * because NextDNS analytics only retains about 30 days and its totals go
+ * down as old data expires. Each request adds only the queries since the
+ * counter's last timestamp, so the cumulative numbers never decrease.
  */
 export async function onRequest(context) {
   const key = context.env.NEXTDNS_API_KEY;
@@ -24,7 +30,8 @@ export async function onRequest(context) {
     "24h": { from: "-24h", interval: "1h" },
     "7d":  { from: "-7d",  interval: "1d" },
     "30d": { from: "-30d", interval: "1d" },
-    "3m":  { from: "-3M",  interval: "1d" }
+    // Fallback window only; headline numbers come from the KV counter.
+    "cumulative": { from: "-30d", interval: "1d" }
   };
   const cfg = configs[requested] || configs["24h"];
 
@@ -58,8 +65,8 @@ export async function onRequest(context) {
     const status24Json = await status24Res.json();
     const status24Rows = Array.isArray(status24Json.data) ? status24Json.data : [];
 
-    const queries = statusRangeRows.reduce((n, x) => n + num(x.queries), 0);
-    const blocked = statusRangeRows
+    let queries = statusRangeRows.reduce((n, x) => n + num(x.queries), 0);
+    let blocked = statusRangeRows
       .filter(x => String(x.status || "").toLowerCase() === "blocked")
       .reduce((n, x) => n + num(x.queries), 0);
 
@@ -70,12 +77,8 @@ export async function onRequest(context) {
 
     const encJson = encryptionRes.ok ? await encryptionRes.json() : { data: [] };
     const encRows = Array.isArray(encJson.data) ? encJson.data : [];
-    const encrypted = encRows
-      .filter(x =>
-        x.encrypted === true ||
-        String(x.encrypted).toLowerCase() === "true" ||
-        String(x.encryption || "").toLowerCase() === "encrypted"
-      )
+    let encrypted = encRows
+      .filter(isEncryptedRow)
       .reduce((n, x) => n + num(x.queries), 0);
 
     // Keep 24h encryption too for backwards compatibility.
@@ -87,7 +90,7 @@ export async function onRequest(context) {
           const e24j = await e24.json();
           const e24rows = Array.isArray(e24j.data) ? e24j.data : [];
           encrypted24h = e24rows
-            .filter(x => x.encrypted === true || String(x.encrypted).toLowerCase() === "true" || String(x.encryption || "").toLowerCase() === "encrypted")
+            .filter(isEncryptedRow)
             .reduce((n, x) => n + num(x.queries), 0);
         }
       } catch (_) {}
@@ -96,7 +99,7 @@ export async function onRequest(context) {
     const dnssecJson = dnssecRes.ok ? await dnssecRes.json() : { data: [] };
     const reasonsJson = reasonsRes.ok ? await reasonsRes.json() : { data: [] };
     const securityJson = securityRes.ok ? await securityRes.json() : { data: null };
-    const reasons = Array.isArray(reasonsJson.data) ? reasonsJson.data.slice(0, 6) : [];
+    let reasons = Array.isArray(reasonsJson.data) ? reasonsJson.data.slice(0, 6) : [];
     const securityPayload = securityJson && securityJson.data && typeof securityJson.data === "object" ? securityJson.data : null;
     const securityData = securityPayload && securityPayload.security && typeof securityPayload.security === "object"
       ? securityPayload.security
@@ -145,6 +148,26 @@ export async function onRequest(context) {
       String(x.status || "").toLowerCase() === "validated"
     );
     const dnssec24h = dnssec;
+
+    // Cumulative range: headline numbers come from our own KV counter.
+    // Any failure falls back to the 30d window numbers above.
+    let cumulative = null;
+    if (requested === "cumulative") {
+      try {
+        cumulative = await loadCumulative(context.env, base, headers);
+      } catch (_) {
+        cumulative = null;
+      }
+      if (cumulative) {
+        queries = num(cumulative.total);
+        blocked = num(cumulative.blocked);
+        encrypted = Math.min(num(cumulative.encrypted), queries);
+        reasons = Object.entries(cumulative.reasons || {})
+          .map(([name, q]) => ({ name, queries: num(q) }))
+          .sort((a, b) => b.queries - a.queries)
+          .slice(0, 6);
+      }
+    }
 
     // Try the requested time series separately. A chart failure must never
     // turn the whole public endpoint OFFLINE.
@@ -207,6 +230,9 @@ export async function onRequest(context) {
       encrypted24h,
       dnssec24h,
       reasons,
+      cumulative: cumulative
+        ? { since: cumulative.since || null, lastTs: cumulative.last_ts || null }
+        : null,
       security,
       securityAvailable: securityRes.ok && Boolean(securityPayload),
       series
@@ -214,6 +240,63 @@ export async function onRequest(context) {
   } catch (_) {
     return json({ error: "Unable to fetch public network statistics." }, 502);
   }
+}
+
+function isEncryptedRow(x) {
+  return x.encrypted === true ||
+    String(x.encrypted).toLowerCase() === "true" ||
+    String(x.encryption || "").toLowerCase() === "encrypted";
+}
+
+// Read the cumulative counter from KV and, when it is more than 5 minutes
+// old, add only the queries NextDNS recorded since its last timestamp.
+// The seed (19 Nov 2026 to 26 Dec 2026 06:00 MYT) came from our own daily
+// NextDNS reports. Returns null when KV is not bound or not seeded.
+async function loadCumulative(env, base, headers) {
+  if (!env.CUMULATIVE) return null;
+  const counter = await env.CUMULATIVE.get("counter", "json");
+  if (!counter || !counter.last_ts) return null;
+
+  const now = new Date();
+  if (now - new Date(counter.last_ts) < 5 * 60 * 1000) return counter;
+
+  const qs = `from=${encodeURIComponent(counter.last_ts)}&to=${encodeURIComponent(now.toISOString())}`;
+  const [statusRes, encRes, reasonsRes] = await Promise.all([
+    fetch(`${base}/status?${qs}&limit=100`, { headers }),
+    fetch(`${base}/encryption?${qs}&limit=100`, { headers }),
+    fetch(`${base}/reasons?${qs}&limit=100`, { headers })
+  ]);
+  if (!statusRes.ok) return counter;
+
+  const statusRows = (await statusRes.json()).data || [];
+  for (const row of statusRows) {
+    const q = num(row.queries);
+    counter.total = num(counter.total) + q;
+    const st = String(row.status || "").toLowerCase();
+    if (st === "blocked") counter.blocked = num(counter.blocked) + q;
+    else if (st === "allowed") counter.allowed = num(counter.allowed) + q;
+    else if (st === "relayed") counter.relayed = num(counter.relayed) + q;
+  }
+
+  if (encRes.ok) {
+    const encRows = (await encRes.json()).data || [];
+    counter.encrypted = num(counter.encrypted) + encRows
+      .filter(isEncryptedRow)
+      .reduce((n, x) => n + num(x.queries), 0);
+  }
+
+  if (reasonsRes.ok) {
+    const reasonRows = (await reasonsRes.json()).data || [];
+    counter.reasons = counter.reasons || {};
+    for (const row of reasonRows) {
+      const name = String(row.name || row.id || "");
+      if (name) counter.reasons[name] = num(counter.reasons[name]) + num(row.queries);
+    }
+  }
+
+  counter.last_ts = now.toISOString();
+  await env.CUMULATIVE.put("counter", JSON.stringify(counter));
+  return counter;
 }
 
 function num(v) {

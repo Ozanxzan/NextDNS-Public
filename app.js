@@ -49,10 +49,11 @@ const ranges = {
   "24h": { label: "LAST 24H", api: "-24h", interval: "1h", axis: ["24h ago", "12h", "now"] },
   "7d":  { label: "LAST 7 DAYS", api: "-7d", interval: "1d", axis: ["7d ago", "3d", "now"] },
   "30d": { label: "LAST 30 DAYS", api: "-30d", interval: "1d", axis: ["30d ago", "15d", "now"] },
-  "3m":  { label: "LAST 3 MONTHS", api: "-3M", interval: "1d", axis: ["3mo ago", "6w", "now"] }
+  // Our own cumulative counter since 19 Nov 2026; NextDNS windows expire.
+  "cumulative": { label: "SINCE 19 NOV 2026", api: "cumulative", interval: "1d", axis: ["19 Nov 2026", "", "now"] }
 };
 
-let selectedRange = "24h";
+let selectedRange = "cumulative";
 
 function renderSeries() {
   // The public dashboard intentionally shows aggregate statistics without a graph.
