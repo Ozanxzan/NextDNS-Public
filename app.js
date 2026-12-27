@@ -206,6 +206,7 @@ async function loadRange(rangeKey) {
     renderSecurityFeatures(d.security || {}, d.securityAvailable !== false);
 
     set("networkState", "ONLINE");
+    $("#pulse")?.classList.remove("offline");
     const updatedAt = new Date(d.generatedAt);
     const time = updatedAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).replace(/:/g, ".");
     const date = updatedAt.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" });
@@ -217,6 +218,7 @@ async function loadRange(rangeKey) {
     renderSeries(d.series || [], rangeKey);
   } catch (e) {
     set("networkState", "OFFLINE");
+    $("#pulse")?.classList.add("offline");
     set("edgePerformance", "EDGE • OFFLINE");
     set("updated", e.message);
   }

@@ -33,7 +33,17 @@
       <p>Live, aggregated network statistics. Personal DNS logs, domains, devices and configuration are never exposed here.</p>
     </div>
     <div class="hero-status">
-      <div class="pulse"></div>
+      <div class="pulse" id="pulse" aria-hidden="true">
+        <span class="ripple"></span><span class="ripple d"></span>
+        <span class="ball" style="--a:0deg;animation-delay:0s"></span>
+        <span class="ball g" style="--a:45deg;animation-delay:.7s"></span>
+        <span class="ball" style="--a:90deg;animation-delay:1.4s"></span>
+        <span class="ball r" style="--a:135deg;animation-delay:2s"></span>
+        <span class="ball g" style="--a:180deg;animation-delay:.35s"></span>
+        <span class="ball" style="--a:225deg;animation-delay:1.05s"></span>
+        <span class="ball v" style="--a:270deg;animation-delay:1.75s"></span>
+        <span class="ball r" style="--a:315deg;animation-delay:.5s"></span>
+      </div>
       <b id="networkState">CONNECTING</b>
       <small id="updated">Waiting for data…</small><small id="updatedDate"></small>
     </div>
