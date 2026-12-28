@@ -75,7 +75,7 @@ export async function onRequest(context) {
       .map(r => ({ name: r.name || "Perangkat tanpa nama", queries: num(r.queries) })),
     protocols: top(protocols, "protocol"),
     encryption: rows(encryption)
-      .map(r => ({ name: (r.encrypted === true || String(r.encrypted).toLowerCase() === 'true') ? 'Terenkripsi' : 'Tidak terenkripsi', queries: num(r.queries) })),
+      .map(r => ({ name: (r.encrypted === true || String(r.encrypted).toLowerCase() === 'true') ? 'Encrypted' : 'Not encrypted', queries: num(r.queries) })),
     query_types: rows(queryTypes).slice(0, 10)
       .map(r => ({ name: r.name ?? null, type: r.type ?? null, queries: num(r.queries) })),
     countries: rows(countries).slice(0, 10)

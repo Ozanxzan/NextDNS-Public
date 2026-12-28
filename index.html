@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>dns.nazuaf.com — NextDNS live</title>
-<meta name="description" content="Dashboard NextDNS Zan: query, blokir, dan statistik DNS tanpa log pribadi.">
+<meta name="description" content="Zan's NextDNS dashboard: queries, blocks, and DNS statistics with no private logs.">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -38,77 +38,77 @@
 
   <div class="wrap">
     <section id="domain">
-      <h2>Domain tersibuk</h2>
-      <p class="sub">Yang paling sering ditanyakan perangkat di profil ini dalam 24 jam, dan yang paling sering dihentikan.</p>
+      <h2>Busiest domains</h2>
+      <p class="sub">What devices on this profile asked for most in the last 24 hours, and what got stopped most.</p>
       <div class="cols">
-        <div><h3>Paling sering ditanya</h3><ul class="rows" id="top-domains"></ul></div>
-        <div><h3>Paling sering diblokir</h3><ul class="rows red" id="top-blocked"></ul></div>
+        <div><h3>Most asked</h3><ul class="rows" id="top-domains"></ul></div>
+        <div><h3>Most blocked</h3><ul class="rows red" id="top-blocked"></ul></div>
       </div>
     </section>
 
     <section id="blokir">
-      <h2>Kenapa diblokir</h2>
-      <p class="sub">Alasan NextDNS menghentikan query, dan daftar blokir yang sedang menjaga profil ini.</p>
+      <h2>Why queries get blocked</h2>
+      <p class="sub">The reasons NextDNS stops a query, and the blocklists guarding this profile.</p>
       <div class="cols">
-        <div><h3>Alasan blokir</h3><ul class="rows red" id="reasons"></ul></div>
-        <div><h3>Daftar blokir aktif</h3><ul class="rows" id="blocklists"></ul></div>
+        <div><h3>Block reasons</h3><ul class="rows red" id="reasons"></ul></div>
+        <div><h3>Active blocklists</h3><ul class="rows" id="blocklists"></ul></div>
       </div>
     </section>
 
     <section id="siapa">
-      <h2>Siapa yang bertanya</h2>
-      <p class="sub">Perangkat dan jaringan asal query terbanyak. Alamat IP tidak ditampilkan di halaman ini.</p>
+      <h2>Who is asking</h2>
+      <p class="sub">The devices and networks behind the most queries. IP addresses are not shown on this page.</p>
       <div class="cols">
-        <div><h3>Perangkat</h3><ul class="rows" id="devices"></ul></div>
-        <div><h3>Jaringan asal</h3><ul class="rows" id="clients"></ul></div>
+        <div><h3>Devices</h3><ul class="rows" id="devices"></ul></div>
+        <div><h3>Source networks</h3><ul class="rows" id="clients"></ul></div>
       </div>
     </section>
 
     <section id="dipakai">
-      <h2>Yang dipakai</h2>
-      <p class="sub">Protokol, enkripsi, tipe query, negara tujuan, dan perusahaan di balik domain yang ditanyakan.</p>
+      <h2>What gets used</h2>
+      <p class="sub">Protocols, encryption, query types, destination countries, and the companies behind the domains being asked about.</p>
       <div class="cols">
-        <div><h3>Protokol dan enkripsi</h3><ul class="rows" id="proto"></ul></div>
-        <div><h3>Tipe query</h3><ul class="rows" id="qtypes"></ul></div>
-        <div><h3>Negara tujuan</h3><ul class="rows" id="countries"></ul></div>
-        <div><h3>Perusahaan tujuan</h3><ul class="rows" id="companies"></ul></div>
+        <div><h3>Protocols and encryption</h3><ul class="rows" id="proto"></ul></div>
+        <div><h3>Query types</h3><ul class="rows" id="qtypes"></ul></div>
+        <div><h3>Destination countries</h3><ul class="rows" id="countries"></ul></div>
+        <div><h3>Destination companies</h3><ul class="rows" id="companies"></ul></div>
       </div>
     </section>
 
     <section id="grafik">
-      <h2>Query per jam, 24 jam terakhir</h2>
-      <p class="sub">Batang ramping per jam. Tinggi batang semua query, merah di bawahnya yang diblokir. Sentuh batang untuk melihat angka jam itu.</p>
-      <div class="chart-legend"><span><i class="sw cy"></i>Semua query</span><span><i class="sw rd"></i>Diblokir</span></div>
-      <div class="chart-box"><canvas id="chart" width="1120" height="440" role="img" aria-label="Grafik query per jam 24 jam terakhir"></canvas><div id="chart-tip" hidden></div></div>
+      <h2>Queries per hour, last 24 hours</h2>
+      <p class="sub">Slim hourly bars. Bar height is all queries, the red part at the bottom is what got blocked. Touch a bar to see that hour in numbers.</p>
+      <div class="chart-legend"><span><i class="sw cy"></i>All queries</span><span><i class="sw rd"></i>Blocked</span></div>
+      <div class="chart-box"><canvas id="chart" width="1120" height="440" role="img" aria-label="Chart of queries per hour over the last 24 hours"></canvas><div id="chart-tip" hidden></div></div>
       <div class="big">
-        <div class="b"><span>Diblokir 24 jam</span><strong id="big-blocked">…</strong></div>
-        <div class="a"><span>Diblokir 7 hari</span><strong id="big-7d">…</strong></div>
+        <div class="b"><span>Blocked in 24 hours</span><strong id="big-blocked">…</strong></div>
+        <div class="a"><span>Blocked in 7 days</span><strong id="big-7d">…</strong></div>
       </div>
     </section>
 
 
     <section id="keamanan">
-      <h2>Fitur keamanan</h2>
-      <p class="sub">Status langsung dari profil NextDNS, ikut segar tiap 30 detik. Fitur yang tidak dibuka API publik ditandai NOT EXPOSED, bukan dianggap mati.</p>
+      <h2>Security features</h2>
+      <p class="sub">Live status from the NextDNS profile, refreshed every 30 seconds. Features the public API does not expose are marked NOT EXPOSED, not treated as off.</p>
       <div class="cols">
-        <div><h3>Postur</h3><ul class="rows" id="posture"></ul></div>
-        <div><h3>Perlindungan</h3><ul class="rows" id="security"></ul></div>
+        <div><h3>Posture</h3><ul class="rows" id="posture"></ul></div>
+        <div><h3>Protection</h3><ul class="rows" id="security"></ul></div>
       </div>
     </section>
 
     <section id="endpoint">
       <h2>Endpoint</h2>
-      <p class="sub">Pakai profil ini di perangkatmu lewat endpoint di bawah. Nilainya disamarkan, tekan Lihat untuk menampilkannya.</p>
+      <p class="sub">Use this profile on your devices through the endpoints below. Values are masked, press Show to reveal them.</p>
       <ul class="rows" id="endpoints"></ul>
     </section>
   </div>
 
   <footer>
-    <span>Made by Zan · data dari API NextDNS</span>
-    <span>Statistik gabungan, tanpa log pribadi</span>
+    <span>Made by Zan · data from the NextDNS API</span>
+    <span>Aggregate statistics, no private logs</span>
   </footer>
 </main>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

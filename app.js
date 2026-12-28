@@ -25,7 +25,7 @@ function drawChart(data){
     ctx.strokeStyle = 'rgba(157,184,180,.15)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
     ctx.fillStyle = '#9db8b4'; ctx.textAlign = 'right';
-    ctx.fillText(v ? Math.round(v / 1000) + ' rb' : '0', padL - 12, y + 7);
+    ctx.fillText(v ? Math.round(v / 1000) + 'k' : '0', padL - 12, y + 7);
   }
   const bw = plotW / Math.max(data.length, 1);
   const peak = data.reduce((m, x, i) => x.total > data[m].total ? i : m, 0);
@@ -59,7 +59,7 @@ function chartTip(ev){
   const x = CHART[i];
   const t = new Date(x.time).toLocaleTimeString('id-ID',
     {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur'});
-  tip.innerHTML = `Jam ${esc(t.replace(':', '.'))}<br>Semua ${fmt(x.total)}<br>Diblokir ${fmt(x.blocked)}`;
+  tip.innerHTML = `${esc(t.replace(':', '.'))}<br>All ${fmt(x.total)}<br>Blocked ${fmt(x.blocked)}`;
   tip.hidden = false;
   const boxW = c.parentElement.clientWidth;
   tip.style.left = Math.min(Math.max(ev.clientX - r.left + 14, 0), boxW - 150) + 'px';
@@ -70,8 +70,8 @@ function renderSecurity(pub){
   if (!pub) return;
   const cfg = pub.security || {};
   const posture = [
-    ['Penyaringan DNS', pub.blocked > 0 ? 'ACTIVE' : 'READY', ''],
-    ['DNS terenkripsi', pub.encrypted > 0 ? 'ACTIVE' : '—', ''],
+    ['DNS filtering', pub.blocked > 0 ? 'ACTIVE' : 'READY', ''],
+    ['Encrypted DNS', pub.encrypted > 0 ? 'ACTIVE' : '—', ''],
     ['DNSSEC', pub.dnssec ? 'ACTIVE' : '—', '']
   ];
   document.getElementById('posture').innerHTML = posture.map(([n,v,c]) =>
@@ -122,12 +122,12 @@ function renderSecurity(pub){
   ];
   document.getElementById('endpoints').innerHTML = items.map(([n,v]) =>
     `<li><span class="name">${esc(n)}<br><span class="endpoint-val" data-v="${esc(v || '—')}">${esc(mask(v))}</span></span>` +
-    `<button class="eye" type="button" aria-pressed="false">Lihat</button></li>`).join('');
+    `<button class="eye" type="button" aria-pressed="false">Show</button></li>`).join('');
   document.querySelectorAll('#endpoints .eye').forEach(btn => btn.addEventListener('click', () => {
     const val = btn.parentElement.querySelector('.endpoint-val');
     const show = btn.getAttribute('aria-pressed') !== 'true';
     val.textContent = show ? val.dataset.v : mask(val.dataset.v);
-    btn.textContent = show ? 'Sembunyikan' : 'Lihat';
+    btn.textContent = show ? 'Hide' : 'Show';
     btn.setAttribute('aria-pressed', String(show));
   }));
 }
