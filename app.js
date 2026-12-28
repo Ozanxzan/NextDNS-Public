@@ -9,6 +9,63 @@ function rows(id, items, name, q){
 }
 
 let LOGS = [], filter = 'all';
+let CHART = [];
+function drawChart(data){
+  CHART = data;
+  const c = document.getElementById('chart'), ctx = c.getContext('2d');
+  const W = c.width, H = c.height, padL = 74, padR = 14, padT = 34, padB = 46;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const step = Math.max(1000, Math.ceil(Math.max(...data.map(x => x.total), 1) * 1.12 / 4 / 1000) * 1000);
+  const max = step * 4;
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = '21px ui-monospace, monospace';
+  // garis bantu dan label sumbu kiri
+  for (let g = 0; g <= 4; g++){
+    const v = max * g / 4, y = padT + plotH - plotH * g / 4;
+    ctx.strokeStyle = 'rgba(157,184,180,.15)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillStyle = '#9db8b4'; ctx.textAlign = 'right';
+    ctx.fillText(v ? Math.round(v / 1000) + ' rb' : '0', padL - 12, y + 7);
+  }
+  const bw = plotW / Math.max(data.length, 1);
+  const peak = data.reduce((m, x, i) => x.total > data[m].total ? i : m, 0);
+  data.forEach((x, i) => {
+    const x0 = padL + i * bw + bw * 0.21, w = bw * 0.58;
+    const hTotal = plotH * x.total / max, hBlocked = plotH * x.blocked / max;
+    ctx.fillStyle = '#57c8e8';
+    ctx.fillRect(x0, padT + plotH - hTotal, w, hTotal);
+    ctx.fillStyle = '#e8324a';
+    ctx.fillRect(x0, padT + plotH - hBlocked, w, hBlocked);
+    if (i % 3 === 0 || i === data.length - 1){
+      const t = new Date(x.time).toLocaleTimeString('id-ID',
+        {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur'});
+      ctx.fillStyle = '#9db8b4'; ctx.textAlign = 'center';
+      ctx.fillText(t.replace(':', '.'), x0 + w / 2, H - 14);
+    }
+    if (i === peak){
+      ctx.fillStyle = '#d8b36a'; ctx.textAlign = 'center';
+      ctx.fillText(fmt(x.total), x0 + w / 2, padT + plotH - hTotal - 12);
+    }
+  });
+  c._geom = {padL, bw};
+}
+function chartTip(ev){
+  const c = document.getElementById('chart'), tip = document.getElementById('chart-tip');
+  if (!CHART.length || !c._geom){ tip.hidden = true; return; }
+  const r = c.getBoundingClientRect();
+  const px = (ev.clientX - r.left) * c.width / r.width;
+  const i = Math.floor((px - c._geom.padL) / c._geom.bw);
+  if (i < 0 || i >= CHART.length){ tip.hidden = true; return; }
+  const x = CHART[i];
+  const t = new Date(x.time).toLocaleTimeString('id-ID',
+    {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur'});
+  tip.innerHTML = `Jam ${esc(t.replace(':', '.'))}<br>Semua ${fmt(x.total)}<br>Diblokir ${fmt(x.blocked)}`;
+  tip.hidden = false;
+  const boxW = c.parentElement.clientWidth;
+  tip.style.left = Math.min(Math.max(ev.clientX - r.left + 14, 0), boxW - 150) + 'px';
+  tip.style.top = Math.max(ev.clientY - r.top - 10, 0) + 'px';
+}
+
 function renderSecurity(pub){
   if (!pub) return;
   const cfg = pub.security || {};
@@ -133,19 +190,8 @@ Promise.all([
   rows('countries', d.countries, x => x.code, x => x.queries);
   rows('companies', d.companies, x => x.company, x => x.queries);
 
-  // grafik per menit
-  const c = document.getElementById('chart'), ctx = c.getContext('2d');
-  const data = d.per_minute; ctx.clearRect(0, 0, c.width, c.height); const max = Math.max(...data.map(x => x.total), 1);
-  const W = c.width, H = c.height, pad = 46, bw = (W - pad*2) / data.length;
-  ctx.font = '22px ui-monospace, monospace'; ctx.textAlign = 'center';
-  data.forEach((x, j) => {
-    const x0 = pad + j*bw + bw*0.18, w = bw*0.64;
-    const hTotal = (H - 90) * x.total / max, hBlocked = (H - 90) * x.blocked / max;
-    ctx.fillStyle = '#57c8e8'; ctx.fillRect(x0, H - 56 - hTotal, w, hTotal);
-    ctx.fillStyle = '#e8324a'; ctx.fillRect(x0, H - 56 - hBlocked, w, hBlocked);
-    ctx.fillStyle = '#9db8b4'; const [hh,mm] = x.minute.split(':').map(Number); ctx.fillText(String((hh+8)%24).padStart(2,'0') + ':' + String(mm).padStart(2,'0'), x0 + w/2, H - 18);
-    ctx.fillStyle = '#e8f2f0'; ctx.fillText(fmt(x.total), x0 + w/2, H - 66 - hTotal);
-  });
+  // grafik batang ramping per jam, 24 jam terakhir (pilihan Zan 28 Des 2026)
+  drawChart(d.per_hour || []);
 
   LOGS = d.logs; renderLogs();
   renderSecurity(pub);
@@ -157,6 +203,10 @@ load();
 setInterval(load, 30000);
 
 document.getElementById('q').addEventListener('input', renderLogs);
+const chartEl = document.getElementById('chart');
+chartEl.addEventListener('pointermove', chartTip);
+chartEl.addEventListener('pointerdown', chartTip);
+chartEl.addEventListener('pointerleave', () => { document.getElementById('chart-tip').hidden = true; });
 document.querySelectorAll('.log-tools button').forEach(b => b.addEventListener('click', () => {
   filter = b.dataset.f;
   document.querySelectorAll('.log-tools button').forEach(x => x.setAttribute('aria-pressed', x === b));

@@ -32,7 +32,7 @@ export async function onRequest(context) {
 
   const [status24, status7, domains, blockedDomains, reasons, devices,
     protocols, encryption, queryTypes, countries, companies, ips,
-    profileJson, logsJson] = await Promise.all([
+    profileJson, logsJson, seriesJson] = await Promise.all([
     get("/analytics/status?from=-24h&limit=100"),
     get("/analytics/status?from=-7d&limit=100"),
     get("/analytics/domains?from=-24h&limit=10"),
@@ -46,20 +46,23 @@ export async function onRequest(context) {
     get("/analytics/destinations?from=-24h&type=gafam&limit=10"),
     get("/analytics/ips?from=-24h&limit=8"),
     get(""),
-    get("/logs?limit=1000&sort=desc&raw=1")
+    get("/logs?limit=150&sort=desc&raw=1"),
+    get("/analytics/status;series?from=-24h&interval=1h&alignment=clock&partials=all&limit=500")
   ]);
 
   if (!status24) return json({ error: "Unable to fetch NextDNS statistics." }, 502);
 
   const logsAll = rows(logsJson);
-  const buckets = {};
-  for (const x of logsAll) {
-    const minute = String(x.timestamp || "").slice(0, 16);
-    if (!minute) continue;
-    const b = buckets[minute] || (buckets[minute] = { minute: minute.slice(11, 16), total: 0, blocked: 0 });
-    b.total += 1;
-    if (x.status === "blocked") b.blocked += 1;
-  }
+  const times = seriesJson?.meta?.series?.times || [];
+  const seriesRows = rows(seriesJson);
+  // Drop the first partial hour so the chart starts on a full hour.
+  const perHour = times.slice(1).map((time, i) => ({
+    time,
+    total: seriesRows.reduce((n, r) => n + num(Array.isArray(r.queries) ? r.queries[i + 1] : 0), 0),
+    blocked: seriesRows
+      .filter(r => r.status === "blocked")
+      .reduce((n, r) => n + num(Array.isArray(r.queries) ? r.queries[i + 1] : 0), 0)
+  }));
 
   const blocklists = profileJson?.data?.privacy?.blocklists || [];
 
@@ -93,7 +96,7 @@ export async function onRequest(context) {
       .filter(b => b.name && b.entries)
       .sort((a, b) => b.entries - a.entries)
       .slice(0, 10),
-    per_minute: Object.keys(buckets).sort().map(k => buckets[k]),
+    per_hour: perHour,
     logs: logsAll.slice(0, 150).map(x => ({
       t: x.timestamp,
       domain: x.domain,
