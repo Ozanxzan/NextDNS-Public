@@ -8,7 +8,7 @@ function rows(id, items, name, q){
     `<span class="bar"><i style="width:${Math.max(2, q(x)/max*100)}%"></i></span></li>`).join('');
 }
 
-let LOGS = [], filter = 'all';
+
 let CHART = [];
 function drawChart(data){
   CHART = data;
@@ -132,19 +132,6 @@ function renderSecurity(pub){
   }));
 }
 
-function renderLogs(){
-  const q = document.getElementById('q').value.trim().toLowerCase();
-  const list = LOGS.filter(x => (filter === 'all' || x.status === filter) &&
-    (!q || x.domain.toLowerCase().includes(q)));
-  document.getElementById('log-body').innerHTML = list.map(x => {
-    const t = new Date(x.t).toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-    return `<tr><td class="mono">${t}</td><td class="dom">${esc(x.domain)}</td>` +
-      `<td class="st ${esc(x.status)}">${esc(x.status)}</td>` +
-      `<td>${esc(x.reasons.join(', '))}</td><td>${esc(x.protocol || '')} ${esc(x.type || '')}</td></tr>`;
-  }).join('') || '<tr><td colspan="5">Tidak ada log yang cocok.</td></tr>';
-  document.getElementById('log-sub').textContent =
-    `Menampilkan ${list.length} dari ${LOGS.length} entri terbaru. IP client tidak ditampilkan.`;
-}
 
 let headlineTimer = null;
 function load(){
@@ -193,22 +180,15 @@ Promise.all([
   // grafik batang ramping per jam, 24 jam terakhir (pilihan Zan 28 Des 2026)
   drawChart(d.per_hour || []);
 
-  LOGS = d.logs; renderLogs();
   renderSecurity(pub);
 }).catch(() => {
-  if (!LOGS.length) document.getElementById('headline').textContent = 'Data NextDNS belum bisa dimuat.';
+  document.getElementById('headline').textContent = 'Data NextDNS belum bisa dimuat.';
 });
 }
 load();
 setInterval(load, 30000);
 
-document.getElementById('q').addEventListener('input', renderLogs);
 const chartEl = document.getElementById('chart');
 chartEl.addEventListener('pointermove', chartTip);
 chartEl.addEventListener('pointerdown', chartTip);
 chartEl.addEventListener('pointerleave', () => { document.getElementById('chart-tip').hidden = true; });
-document.querySelectorAll('.log-tools button').forEach(b => b.addEventListener('click', () => {
-  filter = b.dataset.f;
-  document.querySelectorAll('.log-tools button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  renderLogs();
-}));

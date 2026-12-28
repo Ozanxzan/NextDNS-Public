@@ -14,11 +14,11 @@ A privacy-safe public NextDNS dashboard deployed on Cloudflare Pages.
 ## Lucy dashboard (28 Dec 2026)
 The homepage is now a Cyberpunk-styled live dashboard (Lucy hero) fed by
 `/api/dashboard`: top domains, blocked domains, reasons, blocklists,
-devices, ISP/city of top clients, protocols, destinations, per-minute
-chart and the newest 150 log entries, refreshed every 30 seconds and
-edge-cached for 30 seconds. This was the owner's explicit decision to
-publish domains and log entries. Client IP addresses are stripped in
-the function and never returned. The cumulative All Time counter still
+devices, ISP/city of top clients, protocols, destinations and a
+per-hour bar chart, refreshed every 30 seconds and edge-cached for
+30 seconds. The newest-log section was removed the same night for
+comfort and privacy: no log entries and no client IP addresses are
+returned by the function. The cumulative All Time counter still
 comes from `/api/public?range=cumulative` and its KV store.
 
 ## Security feature status

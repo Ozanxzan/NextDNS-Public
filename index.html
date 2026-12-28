@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>dns.nazuaf.com — NextDNS live</title>
-<meta name="description" content="Dashboard NextDNS Zan: query, blokir, dan log DNS terbaru tanpa alamat IP client.">
+<meta name="description" content="Dashboard NextDNS Zan: query, blokir, dan statistik DNS tanpa log pribadi.">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div class="fog" aria-hidden="true"></div>
@@ -86,22 +86,6 @@
       </div>
     </section>
 
-    <section id="log">
-      <h2>Log terbaru</h2>
-      <p class="sub" id="log-sub">Entri DNS paling baru dari profil ini.</p>
-      <div class="log-tools">
-        <input id="q" type="search" placeholder="Cari domain…" aria-label="Cari domain">
-        <button data-f="all" aria-pressed="true">Semua</button>
-        <button data-f="blocked" aria-pressed="false">Diblokir</button>
-        <button data-f="default" aria-pressed="false">Lolos</button>
-      </div>
-      <div class="log-wrap">
-        <table>
-          <thead><tr><th>Waktu</th><th>Domain</th><th>Status</th><th>Alasan</th><th>Protokol</th></tr></thead>
-          <tbody id="log-body"></tbody>
-        </table>
-      </div>
-    </section>
 
     <section id="keamanan">
       <h2>Fitur keamanan</h2>
@@ -121,10 +105,10 @@
 
   <footer>
     <span>Made by Zan · data dari API NextDNS</span>
-    <span>Log tampil tanpa alamat IP client</span>
+    <span>Statistik gabungan, tanpa log pribadi</span>
   </footer>
 </main>
 
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
