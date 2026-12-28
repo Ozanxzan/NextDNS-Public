@@ -9,6 +9,72 @@ function rows(id, items, name, q){
 }
 
 let LOGS = [], filter = 'all';
+function renderSecurity(pub){
+  if (!pub) return;
+  const cfg = pub.security || {};
+  const posture = [
+    ['Penyaringan DNS', pub.blocked > 0 ? 'ACTIVE' : 'READY', ''],
+    ['DNS terenkripsi', pub.encrypted > 0 ? 'ACTIVE' : '—', ''],
+    ['DNSSEC', pub.dnssec ? 'ACTIVE' : '—', '']
+  ];
+  document.getElementById('posture').innerHTML = posture.map(([n,v,c]) =>
+    `<li><span class="name">${esc(n)}</span><span class="st2 ${c}">${esc(v)}</span></li>`).join('');
+  const features = [
+    ['Threat Intelligence Feeds', cfg.threatIntelligenceFeeds],
+    ['AI-Driven Threat Detection', cfg.aiThreatDetection],
+    ['Google Safe Browsing', cfg.googleSafeBrowsing],
+    ['Cryptocurrency Mining / Cryptojacking', cfg.cryptojacking],
+    ['DNS Rebinding Protection', cfg.dnsRebinding],
+    ['DNS Payload Delivery', cfg.dnsPayloadDelivery],
+    ['Local Network Addresses', cfg.localNetworkAddresses],
+    ['Decentralized Web Gateways', cfg.decentralizedWebGateways],
+    ['High-Risk TLDs', cfg.highRiskTlds],
+    ['IDN Homograph Attacks Protection', cfg.idnHomographs, 'ai'],
+    ['Typosquatting Protection', cfg.typosquatting, 'ai'],
+    ['Domain Generation Algorithms (DGA) Protection', cfg.dga],
+    ['Newly Registered Domains (NRDs)', cfg.nrd],
+    ['Newly Active Domains', cfg.newlyActiveDomains],
+    ['Dynamic DNS Hostnames', cfg.ddns],
+    ['Parked Domains', cfg.parking],
+    ['Tunneling Endpoints', cfg.tunnelingEndpoints],
+    ['Residential Hosting', cfg.residentialHosting],
+    ['Untrusted Certificates', cfg.untrustedCertificates],
+    ['Free Hosting Domains', cfg.freeHostingDomains],
+    ['Child Sexual Abuse Material (CSAM)', cfg.csam],
+    ['Custom Top-Level Domains (TLDs)', Array.isArray(cfg.tlds) ? cfg.tlds.length > 0 : null]
+  ];
+  const available = pub.securityAvailable !== false;
+  document.getElementById('security').innerHTML = features.map(([name, enabled, dep]) => {
+    let label = 'NOT EXPOSED', cls = 'unknown';
+    if (!available) label = 'UNAVAILABLE';
+    else if (dep === 'ai') {
+      if (enabled === true || cfg.aiThreatDetection === true) {
+        label = enabled === true ? 'ACTIVE' : 'INCLUDED IN AI'; cls = '';
+      }
+    } else if (typeof enabled === 'boolean') {
+      label = enabled ? 'ACTIVE' : 'OFF'; cls = enabled ? '' : 'off';
+    }
+    return `<li><span class="name">${esc(name)}</span><span class="st2 ${cls}">${label}</span></li>`;
+  }).join('');
+  const e = pub.endpoints || {};
+  const mask = v => String(v || '—').replace(/[A-Za-z0-9]{4,}/g, m => m.slice(0,2) + '•••');
+  const items = [
+    ['DNS-over-TLS/QUIC', e.dot],
+    ['DNS-over-HTTPS', e.doh],
+    ...(Array.isArray(e.ipv6) ? e.ipv6.map((v,i) => ['IPv6 ' + (i+1), v]) : [])
+  ];
+  document.getElementById('endpoints').innerHTML = items.map(([n,v]) =>
+    `<li><span class="name">${esc(n)}<br><span class="endpoint-val" data-v="${esc(v || '—')}">${esc(mask(v))}</span></span>` +
+    `<button class="eye" type="button" aria-pressed="false">Lihat</button></li>`).join('');
+  document.querySelectorAll('#endpoints .eye').forEach(btn => btn.addEventListener('click', () => {
+    const val = btn.parentElement.querySelector('.endpoint-val');
+    const show = btn.getAttribute('aria-pressed') !== 'true';
+    val.textContent = show ? val.dataset.v : mask(val.dataset.v);
+    btn.textContent = show ? 'Sembunyikan' : 'Lihat';
+    btn.setAttribute('aria-pressed', String(show));
+  }));
+}
+
 function renderLogs(){
   const q = document.getElementById('q').value.trim().toLowerCase();
   const list = LOGS.filter(x => (filter === 'all' || x.status === filter) &&
@@ -82,6 +148,7 @@ Promise.all([
   });
 
   LOGS = d.logs; renderLogs();
+  renderSecurity(pub);
 }).catch(() => {
   if (!LOGS.length) document.getElementById('headline').textContent = 'Data NextDNS belum bisa dimuat.';
 });

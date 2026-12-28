@@ -94,3 +94,9 @@ footer{padding:56px clamp(20px,5vw,64px) 40px;color:var(--muted);font-size:14px;
   th:nth-child(1){width:76px}th:nth-child(2){width:auto}th:nth-child(3){width:86px}
 }
 @media(prefers-reduced-motion:reduce){.fog{animation:none}}
+
+.rows .st2{font-family:ui-monospace,Menlo,monospace;font-size:12px;letter-spacing:.05em;color:var(--teal);white-space:nowrap}
+.rows .st2.off{color:var(--red)} .rows .st2.unknown{color:var(--muted)}
+.endpoint-val{font-family:ui-monospace,Menlo,monospace;font-size:13px;overflow-wrap:anywhere}
+.eye{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:6px;
+  padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:36px}
