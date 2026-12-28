@@ -4,3 +4,8 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Permissions-Policy: geolocation=(),camera=(),microphone=()
+
+/lucy.mp4
+  Cache-Control: public, max-age=604800, immutable
+/lucy-poster.jpg
+  Cache-Control: public, max-age=604800, immutable

@@ -1,235 +1,97 @@
-const $ = s => document.querySelector(s);
-const fmt = n => Number(n || 0).toLocaleString("en-US");
-function set(id, v) { const e = $("#" + id); if (e) e.textContent = v; }
+const fmt = n => new Intl.NumberFormat('id-ID').format(n);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-// Smoothly animate the real aggregate counters whenever fresh API data arrives.
-// The animation is presentation-only; the API values remain the source of truth.
-const counterValues = Object.create(null);
-const counterFrames = Object.create(null);
-function animateCounter(id, target) {
-  const el = $("#" + id);
-  const end = Number(target);
-  if (!el || !Number.isFinite(end)) return;
-
-  const currentText = el.textContent.replace(/,/g, "").trim();
-  const parsedCurrent = Number(currentText);
-  const start = Number.isFinite(counterValues[id])
-    ? counterValues[id]
-    : (Number.isFinite(parsedCurrent) ? parsedCurrent : end);
-
-  if (counterFrames[id]) cancelAnimationFrame(counterFrames[id]);
-  if (start === end) {
-    counterValues[id] = end;
-    el.textContent = fmt(end);
-    return;
-  }
-
-  const duration = 850;
-  const startedAt = performance.now();
-  const tick = now => {
-    const progress = Math.min(1, (now - startedAt) / duration);
-    const eased = 1 - Math.pow(1 - progress, 3);
-    const value = Math.round(start + (end - start) * eased);
-    el.textContent = fmt(value);
-    if (progress < 1) {
-      counterFrames[id] = requestAnimationFrame(tick);
-    } else {
-      counterValues[id] = end;
-      el.textContent = fmt(end);
-      delete counterFrames[id];
-    }
-  };
-  counterValues[id] = start;
-  counterFrames[id] = requestAnimationFrame(tick);
+function rows(id, items, name, q){
+  const max = Math.max(...items.map(q), 1);
+  document.getElementById(id).innerHTML = items.map(x =>
+    `<li><span class="name">${esc(name(x))}</span><span class="q">${fmt(q(x))}</span>` +
+    `<span class="bar"><i style="width:${Math.max(2, q(x)/max*100)}%"></i></span></li>`).join('');
 }
 
-function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
-
-const ranges = {
-  "24h": { label: "LAST 24H", api: "-24h", interval: "1h", axis: ["24h ago", "12h", "now"] },
-  "7d":  { label: "LAST 7 DAYS", api: "-7d", interval: "1d", axis: ["7d ago", "3d", "now"] },
-  "30d": { label: "LAST 30 DAYS", api: "-30d", interval: "1d", axis: ["30d ago", "15d", "now"] },
-  // Our own cumulative counter since 19 Nov 2026; NextDNS windows expire.
-  "cumulative": { label: "SINCE 19 NOV 2026", api: "cumulative", interval: "1d", axis: ["19 Nov 2026", "", "now"] }
-};
-
-let selectedRange = "cumulative";
-
-function renderSeries() {
-  // The public dashboard intentionally shows aggregate statistics without a graph.
+let LOGS = [], filter = 'all';
+function renderLogs(){
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const list = LOGS.filter(x => (filter === 'all' || x.status === filter) &&
+    (!q || x.domain.toLowerCase().includes(q)));
+  document.getElementById('log-body').innerHTML = list.map(x => {
+    const t = new Date(x.t).toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    return `<tr><td class="mono">${t}</td><td class="dom">${esc(x.domain)}</td>` +
+      `<td class="st ${esc(x.status)}">${esc(x.status)}</td>` +
+      `<td>${esc(x.reasons.join(', '))}</td><td>${esc(x.protocol || '')} ${esc(x.type || '')}</td></tr>`;
+  }).join('') || '<tr><td colspan="5">Tidak ada log yang cocok.</td></tr>';
+  document.getElementById('log-sub').textContent =
+    `Menampilkan ${list.length} dari ${LOGS.length} entri terbaru. IP client tidak ditampilkan.`;
 }
 
-function renderReasons(reasons) {
-  const box = $("#reasonsList");
-  if (!box) return;
-  const rows = Array.isArray(reasons) ? reasons.slice(0, 6) : [];
-  if (!rows.length) {
-    box.innerHTML = '<div class="reason-empty">No blocking reason data available.</div>';
-    return;
-  }
-  box.innerHTML = rows.map(row => {
-    const name = String(row.name || row.id || "Unknown reason");
-    const queries = fmt(row.queries);
-    return `<div class="reason-row"><span>${escapeHtml(name)}</span><b>${queries}</b></div>`;
-  }).join('');
-}
+let headlineTimer = null;
+function load(){
+Promise.all([
+  fetch('/api/dashboard').then(r => r.json()),
+  fetch('/api/public?range=cumulative').then(r => r.json()).catch(() => null)
+]).then(([d, pub]) => {
+  const s = d.status_24h;
+  document.getElementById('gen').textContent =
+    new Date(d.generated_at).toLocaleString('id-ID', {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) + ' MYT';
+  document.getElementById('s-total').textContent = fmt(s.total);
+  document.getElementById('s-blocked').textContent = fmt(s.blocked) + ' · ' + s.blocked_pct.toFixed(1).replace('.', ',') + '%';
+  document.getElementById('s-default').textContent = fmt(s.default);
+  document.getElementById('s-all').textContent = pub && pub.queries ? fmt(pub.queries) : '…';
+  document.getElementById('big-blocked').textContent = fmt(s.blocked);
+  document.getElementById('big-7d').textContent = fmt(d.status_7d.blocked);
+  document.getElementById('rope').innerHTML =
+    [['Diblokir', s.blocked], ['Lolos', s.default], ['Diizinkan', s.allowed], ['Relay', s.relayed]]
+    .map(([n,v]) => `<div><b>${n}</b>${fmt(v)} query</div>`).join('');
 
-
-function eyeIcon(hidden = true) {
-  return hidden
-    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>'
-    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18"></path><path d="M10.6 6.2A10.7 10.7 0 0 1 12 6c6.5 0 10 6 10 6a18.7 18.7 0 0 1-3.2 3.8M6.2 6.9C3.6 8.7 2 12 2 12s3.5 6 10 6c1.3 0 2.5-.2 3.6-.7"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>';
-}
-
-function maskedEndpoint(value) {
-  const text = String(value || "—");
-  if (text === "—") return text;
-  return text.replace(/[^\s:/.-]/g, "*");
-}
-
-function endpointValue(value, key) {
-  const raw = String(value || "—");
-  return `<div class="endpoint-secret" data-endpoint-key="${escapeHtml(key)}" data-value="${escapeHtml(raw)}" data-hidden="true"><span class="endpoint-value endpoint-masked">${escapeHtml(maskedEndpoint(raw))}</span><button class="endpoint-eye" type="button" aria-label="Show endpoint" aria-pressed="false">${eyeIcon(true)}</button></div>`;
-}
-
-function renderEndpoints(endpoints) {
-  const box = $("#endpointsList");
-  if (!box) return;
-  const e = endpoints || {};
-  const ipv6 = Array.isArray(e.ipv6) ? e.ipv6 : [];
-  const ipv6Html = ipv6.length
-    ? ipv6.map((v, i) => endpointValue(v, `ipv6-${i}`)).join("")
-    : endpointValue("—", "ipv6-0");
-
-  box.innerHTML = `
-    <div class="endpoint-row"><strong>DNS-over-TLS/QUIC</strong>${endpointValue(e.dot || "—", "dot")}</div>
-    <div class="endpoint-row"><strong>DNS-over-HTTPS</strong>${endpointValue(e.doh || "—", "doh")}</div>
-    <div class="endpoint-row"><strong>IPv6</strong>${ipv6Html}</div>
-  `;
-
-  box.querySelectorAll(".endpoint-eye").forEach(button => {
-    button.addEventListener("click", () => {
-      const wrap = button.closest(".endpoint-secret");
-      if (!wrap) return;
-      const hidden = wrap.dataset.hidden === "true";
-      const value = wrap.dataset.value || "—";
-      const valueEl = wrap.querySelector(".endpoint-value");
-      if (valueEl) valueEl.textContent = hidden ? value : maskedEndpoint(value);
-      wrap.dataset.hidden = String(!hidden);
-      button.setAttribute("aria-pressed", String(hidden));
-      button.setAttribute("aria-label", hidden ? "Hide endpoint" : "Show endpoint");
-      button.innerHTML = eyeIcon(!hidden);
-    });
-  });
-}
-
-function escapeHtml(value) {
-  return value.replace(/[&<>'"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','\"':'&quot;'}[ch]));
-}
-
-function renderSecurityFeatures(security, available = true) {
-  const box = $("#securityFeaturesList");
-  if (!box) return;
-
-  const cfg = security || {};
-  const features = [
-    ["Threat Intelligence Feeds", cfg.threatIntelligenceFeeds],
-    ["AI-Driven Threat Detection", cfg.aiThreatDetection],
-    ["Google Safe Browsing", cfg.googleSafeBrowsing],
-    ["Cryptocurrency Mining / Cryptojacking", cfg.cryptojacking],
-    ["DNS Rebinding Protection", cfg.dnsRebinding],
-    ["DNS Payload Delivery", cfg.dnsPayloadDelivery],
-    ["Local Network Addresses", cfg.localNetworkAddresses],
-    ["Decentralized Web Gateways", cfg.decentralizedWebGateways],
-    ["High-Risk TLDs", cfg.highRiskTlds],
-    ["IDN Homograph Attacks Protection", cfg.idnHomographs, "ai"],
-    ["Typosquatting Protection", cfg.typosquatting, "ai"],
-    ["Domain Generation Algorithms (DGA) Protection", cfg.dga],
-    ["Newly Registered Domains (NRDs)", cfg.nrd],
-    ["Newly Active Domains", cfg.newlyActiveDomains],
-    ["Dynamic DNS Hostnames", cfg.ddns],
-    ["Parked Domains", cfg.parking],
-    ["Tunneling Endpoints", cfg.tunnelingEndpoints],
-    ["Residential Hosting", cfg.residentialHosting],
-    ["Untrusted Certificates", cfg.untrustedCertificates],
-    ["Free Hosting Domains", cfg.freeHostingDomains],
-    ["Child Sexual Abuse Material (CSAM)", cfg.csam],
-    ["Custom Top-Level Domains (TLDs)", Array.isArray(cfg.tlds) ? cfg.tlds.length > 0 : null]
+  // judul berganti bahasa, meniru video
+  const lines = [
+    `<span class="n">${fmt(s.blocked)}</span> queries blocked today`,
+    `<span class="n">${fmt(s.blocked)}</span> query diblokir hari ini`,
+    `今日 <span class="n">${fmt(s.blocked)}</span> 件をブロック`
   ];
-
-  box.innerHTML = features.map(([name, enabled, dependency]) => {
-    let label = "NOT EXPOSED";
-    let state = " unknown";
-    if (!available) {
-      label = "UNAVAILABLE";
-    } else if (dependency === "ai") {
-      if (enabled === true || cfg.aiThreatDetection === true) {
-        label = enabled === true ? "ACTIVE" : "INCLUDED IN AI";
-        state = "";
-      }
-    } else if (typeof enabled === "boolean") {
-      label = enabled ? "ACTIVE" : "OFF";
-      state = enabled ? "" : " off";
-    }
-    return `<div class="security-feature-row"><span class="security-feature-name">${escapeHtml(name)}</span><b class="security-feature-status${state}">${label}</b></div>`;
-  }).join("");
-}
-
-async function loadRange(rangeKey) {
-  selectedRange = rangeKey;
-  set("edgePerformance", "EDGE • CHECKING");
-  const cfg = ranges[rangeKey];
-  const select = $("#rangeSelect");
-  if (select && select.value !== rangeKey) select.value = rangeKey;
-
-  try {
-    const edgeStart = performance.now();
-    const r = await fetch(`/api/public?range=${encodeURIComponent(rangeKey)}&_=${Date.now()}`, { cache: "no-store" });
-    const edgeMs = Math.max(1, Math.round(performance.now() - edgeStart));
-    set("edgePerformance", `EDGE • ${edgeMs}ms • ONLINE`);
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || "Unable to load public data");
-
-    // The selected range controls the headline numbers too. Previously these
-    // were only updated for 24h, so 7d/30d/3m looked empty even when the API
-    // returned valid data.
-    const q = Number.isFinite(Number(d.queries)) ? Number(d.queries) : Number(d.queries24h || 0);
-    const b = Number.isFinite(Number(d.blocked)) ? Number(d.blocked) : Number(d.blocked24h || 0);
-    const enc = Number.isFinite(Number(d.encrypted)) ? Number(d.encrypted) : Number(d.encrypted24h || 0);
-    animateCounter("queries", q);
-    animateCounter("blocked", b);
-    set("rate", pct(b, q) + "%");
-    set("encrypted", pct(enc, q) + "%");
-    set("filtering", b > 0 ? "ACTIVE" : "READY");
-    set("encState", enc > 0 ? "ACTIVE" : "—");
-    set("dnssec", d.dnssec ? "ACTIVE" : (d.dnssec24h ? "ACTIVE" : "—"));
-    renderSecurityFeatures(d.security || {}, d.securityAvailable !== false);
-
-    set("networkState", "ONLINE");
-    $("#pulse")?.classList.remove("offline");
-    const updatedAt = new Date(d.generatedAt);
-    const time = updatedAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).replace(/:/g, ".");
-    const date = updatedAt.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" });
-    set("updated", "Updated " + time);
-    set("updatedDate", date);
-    set("profileName", d.publicName || "Nazuaf DNS");
-    renderReasons(d.reasons || []);
-    renderEndpoints(d.endpoints || {});
-    renderSeries(d.series || [], rangeKey);
-  } catch (e) {
-    set("networkState", "OFFLINE");
-    $("#pulse")?.classList.add("offline");
-    set("edgePerformance", "EDGE • OFFLINE");
-    set("updated", e.message);
+  const h = document.getElementById('headline');
+  if (!headlineTimer) {
+    let i = 0; h.innerHTML = lines[0];
+    headlineTimer = setInterval(() => { h.classList.add('swap');
+      setTimeout(() => { i = (i+1) % lines.length; h.innerHTML = lines[i]; h.classList.remove('swap'); }, 460);
+    }, 4200);
   }
-}
 
-$("#rangeSelect")?.addEventListener("change", e => loadRange(e.target.value));
-$("#theme")?.addEventListener("click", () => {
-  document.body.classList.toggle("light");
-  localStorage.theme = document.body.classList.contains("light") ? "light" : "dark";
+  rows('top-domains', d.top_domains, x => x.name, x => x.queries);
+  rows('top-blocked', d.top_blocked, x => x.name, x => x.queries);
+  rows('reasons', d.top_reasons, x => x.name, x => x.queries);
+  rows('blocklists', d.blocklists.filter(x => x.name && x.entries).sort((a,b) => b.entries-a.entries).slice(0,10), x => x.name, x => x.entries);
+  rows('devices', d.devices, x => x.name, x => x.queries);
+  rows('clients', d.clients, x => [x.isp, x.city, x.country].filter(Boolean).join(' · '), x => x.queries);
+  rows('proto', [...d.protocols, ...d.encryption.map(x => ({name: x.name === 'True' ? 'Terenkripsi' : 'Tidak terenkripsi', queries: x.queries}))], x => x.name, x => x.queries);
+  rows('qtypes', d.query_types, x => x.name || x.type, x => x.queries);
+  rows('countries', d.countries, x => x.code, x => x.queries);
+  rows('companies', d.companies, x => x.company, x => x.queries);
+
+  // grafik per menit
+  const c = document.getElementById('chart'), ctx = c.getContext('2d');
+  const data = d.per_minute; ctx.clearRect(0, 0, c.width, c.height); const max = Math.max(...data.map(x => x.total), 1);
+  const W = c.width, H = c.height, pad = 46, bw = (W - pad*2) / data.length;
+  ctx.font = '22px ui-monospace, monospace'; ctx.textAlign = 'center';
+  data.forEach((x, j) => {
+    const x0 = pad + j*bw + bw*0.18, w = bw*0.64;
+    const hTotal = (H - 90) * x.total / max, hBlocked = (H - 90) * x.blocked / max;
+    ctx.fillStyle = '#57c8e8'; ctx.fillRect(x0, H - 56 - hTotal, w, hTotal);
+    ctx.fillStyle = '#e8324a'; ctx.fillRect(x0, H - 56 - hBlocked, w, hBlocked);
+    ctx.fillStyle = '#9db8b4'; const [hh,mm] = x.minute.split(':').map(Number); ctx.fillText(String((hh+8)%24).padStart(2,'0') + ':' + String(mm).padStart(2,'0'), x0 + w/2, H - 18);
+    ctx.fillStyle = '#e8f2f0'; ctx.fillText(fmt(x.total), x0 + w/2, H - 66 - hTotal);
+  });
+
+  LOGS = d.logs; renderLogs();
+}).catch(() => {
+  if (!LOGS.length) document.getElementById('headline').textContent = 'Data NextDNS belum bisa dimuat.';
 });
+}
+load();
+setInterval(load, 30000);
 
-if (localStorage.theme === "light") document.body.classList.add("light");
-loadRange(selectedRange);
-setInterval(() => loadRange(selectedRange), 30000);
+document.getElementById('q').addEventListener('input', renderLogs);
+document.querySelectorAll('.log-tools button').forEach(b => b.addEventListener('click', () => {
+  filter = b.dataset.f;
+  document.querySelectorAll('.log-tools button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  renderLogs();
+}));

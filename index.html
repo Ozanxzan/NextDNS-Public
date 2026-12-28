@@ -1,148 +1,114 @@
 <!doctype html>
 <html lang="id">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Nazuaf DNS • Public Network Status</title>
-  <meta name="description" content="Public privacy-safe NextDNS network dashboard.">
-  <link rel="icon" href="/favicon.ico" sizes="any">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=2">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dns.nazuaf.com — NextDNS live</title>
+<meta name="description" content="Dashboard NextDNS Zan: query, blokir, dan log DNS terbaru tanpa alamat IP client.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
-  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "3eabe89087cd45e6bde2fbc83236ab75"}'></script><!-- End Cloudflare Web Analytics -->
-<div class="ambient"></div>
-<header class="top">
-  <a class="brand" href="https://nazuaf.com" aria-label="Nazuaf DNS">
-    <span class="mark">N</span>
-    <span><b>NAZUAF DNS</b></span>
-  </a>
-  <div class="top-right">
-    <span class="live"><i></i> LIVE</span>
-    <button id="theme" aria-label="Toggle theme">◐</button>
-  </div>
-</header>
-
+<div class="fog" aria-hidden="true"></div>
+<div class="rail" aria-hidden="true"></div>
 <main>
-  <section class="hero">
-    <div>
-      <div class="eyebrow">NEXTDNS • PRIVACY-SAFE TELEMETRY</div>
-      <h1>DNS <span>Protection</span><br>at a glance.</h1>
-      <p>Live, aggregated network statistics. Personal DNS logs, domains, devices and configuration are never exposed here.</p>
+  <header class="hero">
+    <video autoplay muted loop playsinline poster="lucy-poster.jpg" width="960" height="540" aria-label="Lucy duduk di atas kota neon">
+      <source src="lucy.mp4" type="video/mp4">
+    </video>
+    <div class="shade"></div>
+    <div class="hero-in brand">
+      <b>dns.nazuaf.com</b>
+      <span>NextDNS Pro · data <span id="gen">…</span></span>
     </div>
-    <div class="hero-status">
-      <div class="pulse" id="pulse" aria-hidden="true">
-        <span class="ripple"></span><span class="ripple d"></span>
-        <span class="ball" style="--a:0deg;animation-delay:0s"></span>
-        <span class="ball g" style="--a:45deg;animation-delay:.7s"></span>
-        <span class="ball" style="--a:90deg;animation-delay:1.4s"></span>
-        <span class="ball r" style="--a:135deg;animation-delay:2s"></span>
-        <span class="ball g" style="--a:180deg;animation-delay:.35s"></span>
-        <span class="ball" style="--a:225deg;animation-delay:1.05s"></span>
-        <span class="ball v" style="--a:270deg;animation-delay:1.75s"></span>
-        <span class="ball r" style="--a:315deg;animation-delay:.5s"></span>
-      </div>
-      <b id="networkState">CONNECTING</b>
-      <small id="updated">Waiting for data…</small><small id="updatedDate"></small>
-    </div>
-  </section>
-
-  <section class="traffic-profile card">
-    <div class="card-head chart-head">
-      <div><small>TRAFFIC PROFILE</small><h2>Protection activity</h2></div>
-      <div class="chart-controls">
-        <select id="rangeSelect" aria-label="Statistics time range">
-          <option value="24h">Last 24 hours</option>
-          <option value="7d">Last 7 days</option>
-          <option value="30d">Last 30 days</option>
-          <option value="cumulative" selected>All Time</option>
-        </select>
+    <div class="hero-mid">
+      <h1 id="headline">Memuat data NextDNS…</h1>
+      <div class="hero-stats">
+        <div><span>Query 24 jam</span><strong id="s-total">…</strong></div>
+        <div class="blocked"><span>Diblokir</span><strong id="s-blocked">…</strong></div>
+        <div><span>Lolos</span><strong id="s-default">…</strong></div>
+        <div><span>All time</span><strong id="s-all">…</strong></div>
       </div>
     </div>
-  </section>
+    <div class="rope" id="rope"></div>
+  </header>
 
-  <section class="stats">
-    <article class="card stat"><small>QUERIES</small><strong id="queries">—</strong><span>DNS requests processed</span></article>
-    <article class="card stat"><small>BLOCKED</small><strong id="blocked" class="red">—</strong><span>Threats & unwanted requests</span></article>
-    <article class="card stat"><small>BLOCK RATE</small><strong id="rate" class="cyan">—</strong><span>Filtering effectiveness</span></article>
-    <article class="card stat"><small>ENCRYPTED</small><strong id="encrypted" class="violet">—</strong><span>Encrypted DNS traffic</span></article>
-  </section>
-
-  <section class="card reasons-card">
-    <div class="reasons-head">
-      <div>
-        <h2>Reasons for Blocking</h2>
-        <p>Security, Privacy and/or Parental Control settings that blocked the most queries.</p>
+  <div class="wrap">
+    <section id="domain">
+      <h2>Domain tersibuk</h2>
+      <p class="sub">Yang paling sering ditanyakan perangkat di profil ini dalam 24 jam, dan yang paling sering dihentikan.</p>
+      <div class="cols">
+        <div><h3>Paling sering ditanya</h3><ul class="rows" id="top-domains"></ul></div>
+        <div><h3>Paling sering diblokir</h3><ul class="rows red" id="top-blocked"></ul></div>
       </div>
-    </div>
-    <div id="reasonsList" class="reasons-list"></div>
-  </section>
+    </section>
 
-  <section class="grid">
-    <article class="card security-card">
-      <div class="card-head"><div><small>SECURITY POSTURE</small><h2>Protected</h2></div><span class="shield">◆</span></div>
-      <div class="checks">
-        <div><span>DNS filtering</span><b id="filtering">—</b></div>
-        <div><span>Encrypted DNS</span><b id="encState">—</b></div>
-        <div><span>DNSSEC</span><b id="dnssec">—</b></div>
-        <div><span>Public telemetry</span><b class="ok">AGGREGATED</b></div>
+    <section id="blokir">
+      <h2>Kenapa diblokir</h2>
+      <p class="sub">Alasan NextDNS menghentikan query, dan daftar blokir yang sedang menjaga profil ini.</p>
+      <div class="cols">
+        <div><h3>Alasan blokir</h3><ul class="rows red" id="reasons"></ul></div>
+        <div><h3>Daftar blokir aktif</h3><ul class="rows" id="blocklists"></ul></div>
       </div>
-    </article>
-  </section>
+    </section>
 
-  <section class="card security-features-card">
-    <div class="reasons-head security-features-head">
-      <div>
-        <h2>Security Features</h2>
-        <p>Live status from the NextDNS profile, refreshed every 30 seconds. Features not exposed by the public API are marked NOT EXPOSED.</p>
+    <section id="siapa">
+      <h2>Siapa yang bertanya</h2>
+      <p class="sub">Perangkat dan jaringan asal query terbanyak. Alamat IP tidak ditampilkan di halaman ini.</p>
+      <div class="cols">
+        <div><h3>Perangkat</h3><ul class="rows" id="devices"></ul></div>
+        <div><h3>Jaringan asal</h3><ul class="rows" id="clients"></ul></div>
       </div>
-    </div>
-    <div id="securityFeaturesList" class="security-features-list"></div>
-  </section>
+    </section>
 
-  <section class="card about">
-    <div class="card-head"><div><small>PUBLIC PROFILE</small><h2 id="profileName">Nazuaf DNS</h2></div><span class="badge">SAFE VIEW</span></div>
-    <div class="about-grid">
-      <div><span>Data source</span><b>NextDNS API</b></div>
-      <div><span>Exposure</span><b>Aggregated only</b></div>
-      <div><span>Logs</span><b>Not public</b></div>
-      <div><span>Devices</span><b>Not public</b></div>
-      <div><span>Domains</span><b>Not public</b></div>
-      <div><span>API key</span><b>Server-side secret</b></div>
-    </div>
-  </section>
+    <section id="dipakai">
+      <h2>Yang dipakai</h2>
+      <p class="sub">Protokol, enkripsi, tipe query, negara tujuan, dan perusahaan di balik domain yang ditanyakan.</p>
+      <div class="cols">
+        <div><h3>Protokol dan enkripsi</h3><ul class="rows" id="proto"></ul></div>
+        <div><h3>Tipe query</h3><ul class="rows" id="qtypes"></ul></div>
+        <div><h3>Negara tujuan</h3><ul class="rows" id="countries"></ul></div>
+        <div><h3>Perusahaan tujuan</h3><ul class="rows" id="companies"></ul></div>
+      </div>
+    </section>
 
-  <section class="card endpoints">
-    <div class="endpoints-head">
-      <h2>Endpoints</h2>
-      <p>Set up NextDNS with this profile using one of the endpoints below.</p>
-    </div>
-    <div id="endpointsList" class="endpoints-list"></div>
-  </section>
+    <section id="grafik">
+      <h2>Query per menit</h2>
+      <p class="sub">Dari 1.000 log terbaru saat data diambil. Batang merah adalah bagian yang diblokir.</p>
+      <canvas id="chart" width="1120" height="440" role="img" aria-label="Grafik query per menit"></canvas>
+      <div class="big">
+        <div class="b"><span>Diblokir 24 jam</span><strong id="big-blocked">…</strong></div>
+        <div class="a"><span>Diblokir 7 hari</span><strong id="big-7d">…</strong></div>
+      </div>
+    </section>
 
-  <section class="card privacy profile-sharing" style="margin-bottom:13px">
-    <div class="privacy-icon">∑</div>
-    <div>
-      <small>AGGREGATED PROFILE USAGE</small>
-      <h2>Query counts combine all users and devices on this profile.</h2>
-      <p>Every count shown here is aggregated across this NextDNS profile. This dashboard does not store or publish client IP addresses or individual DNS activity logs.</p>
-    </div>
-  </section>
+    <section id="log">
+      <h2>Log terbaru</h2>
+      <p class="sub" id="log-sub">Entri DNS paling baru dari profil ini.</p>
+      <div class="log-tools">
+        <input id="q" type="search" placeholder="Cari domain…" aria-label="Cari domain">
+        <button data-f="all" aria-pressed="true">Semua</button>
+        <button data-f="blocked" aria-pressed="false">Diblokir</button>
+        <button data-f="default" aria-pressed="false">Lolos</button>
+      </div>
+      <div class="log-wrap">
+        <table>
+          <thead><tr><th>Waktu</th><th>Domain</th><th>Status</th><th>Alasan</th><th>Protokol</th></tr></thead>
+          <tbody id="log-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
 
-  <section class="card privacy">
-    <div class="privacy-icon">⌁</div>
-    <div>
-      <small>PRIVACY BY DESIGN</small>
-      <h2>This page does not expose your DNS activity.</h2>
-      <p>The browser receives only aggregated counters generated by a server-side Cloudflare Pages Function. API credentials stay in a Cloudflare Secret.</p>
-    </div>
-  </section>
+  <footer>
+    <span>Made by Zan · data dari API NextDNS</span>
+    <span>Log tampil tanpa alamat IP client</span>
+  </footer>
 </main>
 
-<footer><div id="edgePerformance" class="edge-performance">EDGE • —</div><div>NAZUAF DNS • Public dashboard • No personal DNS logs are published</div></footer>
-<div id="toast"></div>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
