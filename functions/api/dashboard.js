@@ -72,7 +72,7 @@ export async function onRequest(context) {
     top_blocked: top(blockedDomains, "domain"),
     top_reasons: top(reasons, "name"),
     devices: rows(devices).slice(0, 10)
-      .map(r => ({ name: r.name || "Perangkat tanpa nama", queries: num(r.queries) })),
+      .map(r => ({ name: r.name || "Unnamed device", queries: num(r.queries) })),
     protocols: top(protocols, "protocol"),
     encryption: rows(encryption)
       .map(r => ({ name: (r.encrypted === true || String(r.encrypted).toLowerCase() === 'true') ? 'Encrypted' : 'Not encrypted', queries: num(r.queries) })),

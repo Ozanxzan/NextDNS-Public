@@ -149,7 +149,7 @@ Promise.all([
   document.getElementById('big-blocked').textContent = fmt(s.blocked);
   document.getElementById('big-7d').textContent = fmt(d.status_7d.blocked);
   document.getElementById('rope').innerHTML =
-    [['Diblokir', s.blocked], ['Lolos', s.default], ['Diizinkan', s.allowed], ['Relay', s.relayed]]
+    [['Blocked', s.blocked], ['Passed', s.default], ['Allowed', s.allowed], ['Relay', s.relayed]]
     .map(([n,v]) => `<div><b>${n}</b>${fmt(v)} query</div>`).join('');
 
   // judul berganti bahasa, meniru video
