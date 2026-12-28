@@ -172,7 +172,7 @@ Promise.all([
   rows('blocklists', d.blocklists.filter(x => x.name && x.entries).sort((a,b) => b.entries-a.entries).slice(0,10), x => x.name, x => x.entries);
   rows('devices', d.devices, x => x.name, x => x.queries);
   rows('clients', d.clients, x => [x.isp, x.city, x.country].filter(Boolean).join(' · '), x => x.queries);
-  rows('proto', [...d.protocols, ...d.encryption.map(x => ({name: x.name === 'True' ? 'Terenkripsi' : 'Tidak terenkripsi', queries: x.queries}))], x => x.name, x => x.queries);
+  rows('proto', [...d.protocols, ...d.encryption], x => x.name, x => x.queries);
   rows('qtypes', d.query_types, x => x.name || x.type, x => x.queries);
   rows('countries', d.countries, x => x.code, x => x.queries);
   rows('companies', d.companies, x => x.company, x => x.queries);
