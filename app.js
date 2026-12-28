@@ -134,6 +134,29 @@ function renderSecurity(pub){
 
 
 let headlineTimer = null;
+// Animasi angka dari dashboard lama: berjalan halus 850ms dari nilai lama
+// ke nilai baru tiap data segar masuk. Angka API tetap sumber kebenaran.
+const counterValues = Object.create(null);
+const counterFrames = Object.create(null);
+function animateCounter(key, el, target, suffix = ''){
+  const end = Number(target);
+  if (!el || !Number.isFinite(end)) return;
+  const start = Number.isFinite(counterValues[key]) ? counterValues[key] : 0;
+  if (counterFrames[key]) cancelAnimationFrame(counterFrames[key]);
+  if (start === end){ counterValues[key] = end; el.textContent = fmt(end) + suffix; return; }
+  const duration = 850, startedAt = performance.now();
+  const tick = now => {
+    const progress = Math.min(1, (now - startedAt) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    el.textContent = fmt(Math.round(start + (end - start) * eased)) + suffix;
+    if (progress < 1) counterFrames[key] = requestAnimationFrame(tick);
+    else { counterValues[key] = end; el.textContent = fmt(end) + suffix; delete counterFrames[key]; }
+  };
+  counterValues[key] = start;
+  counterFrames[key] = requestAnimationFrame(tick);
+}
+let headlineBlocked = 0;
+
 function load(){
 Promise.all([
   fetch('/api/dashboard').then(r => r.json()),
@@ -142,27 +165,34 @@ Promise.all([
   const s = d.status_24h;
   document.getElementById('gen').textContent =
     new Date(d.generated_at).toLocaleString('id-ID', {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) + ' MYT';
-  document.getElementById('s-total').textContent = fmt(s.total);
-  document.getElementById('s-blocked').textContent = fmt(s.blocked) + ' · ' + s.blocked_pct.toFixed(1).replace('.', ',') + '%';
-  document.getElementById('s-default').textContent = fmt(s.default);
-  document.getElementById('s-all').textContent = pub && pub.queries ? fmt(pub.queries) : '…';
-  document.getElementById('big-blocked').textContent = fmt(s.blocked);
-  document.getElementById('big-7d').textContent = fmt(d.status_7d.blocked);
+  animateCounter('s-total', document.getElementById('s-total'), s.total);
+  animateCounter('s-blocked', document.getElementById('s-blocked'), s.blocked,
+    ' · ' + s.blocked_pct.toFixed(1).replace('.', ',') + '%');
+  animateCounter('s-default', document.getElementById('s-default'), s.default);
+  if (pub && pub.queries) animateCounter('s-all', document.getElementById('s-all'), pub.queries);
+  animateCounter('big-blocked', document.getElementById('big-blocked'), s.blocked);
+  animateCounter('big-7d', document.getElementById('big-7d'), d.status_7d.blocked);
   document.getElementById('rope').innerHTML =
     [['Blocked', s.blocked], ['Passed', s.default], ['Allowed', s.allowed], ['Relay', s.relayed]]
-    .map(([n,v]) => `<div><b>${n}</b>${fmt(v)} query</div>`).join('');
+    .map(([n,v]) => `<div><b>${n}</b><span data-k="rope-${n}"></span> queries</div>`).join('');
+  [['Blocked', s.blocked], ['Passed', s.default], ['Allowed', s.allowed], ['Relay', s.relayed]]
+    .forEach(([n,v]) => animateCounter('rope-' + n,
+      document.querySelector(`[data-k="rope-${n}"]`), v));
+  headlineBlocked = s.blocked;
+  animateCounter('headline', document.querySelector('#headline .n'), s.blocked);
 
   // judul berganti bahasa, meniru video
-  const lines = [
-    `<span class="n">${fmt(s.blocked)}</span> queries blocked today`,
-    `<span class="n">${fmt(s.blocked)}</span> query diblokir hari ini`,
-    `今日 <span class="n">${fmt(s.blocked)}</span> 件をブロック`
-  ];
   const h = document.getElementById('headline');
   if (!headlineTimer) {
-    let i = 0; h.innerHTML = lines[0];
+    const line = i => [
+      `<span class="n">${fmt(headlineBlocked)}</span> queries blocked today`,
+      `<span class="n">${fmt(headlineBlocked)}</span> query diblokir hari ini`,
+      `今日 <span class="n">${fmt(headlineBlocked)}</span> 件をブロック`
+    ][i];
+    let i = 0; h.innerHTML = line(0);
+    animateCounter('headline', h.querySelector('.n'), headlineBlocked);
     headlineTimer = setInterval(() => { h.classList.add('swap');
-      setTimeout(() => { i = (i+1) % lines.length; h.innerHTML = lines[i]; h.classList.remove('swap'); }, 460);
+      setTimeout(() => { i = (i+1) % 3; h.innerHTML = line(i); h.classList.remove('swap'); }, 460);
     }, 4200);
   }
 
