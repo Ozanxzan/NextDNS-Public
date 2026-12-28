@@ -86,10 +86,11 @@ td.dom{overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace;font-size
 footer{padding:56px clamp(20px,5vw,64px) 40px;color:var(--muted);font-size:14px;
   display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between}
 @media(max-width:640px){
-  .hero video{object-position:88% 50%}
+  .hero video{object-position:96% 50%}
   .brand{flex-direction:column;gap:2px}
   .hero .shade{background:linear-gradient(180deg,rgba(4,20,26,.82),rgba(4,20,26,.35) 55%,var(--bg))}
   .rope{gap:8px 24px}
-  th:nth-child(4),td:nth-child(4){display:none}
+  th:nth-child(4),td:nth-child(4),th:nth-child(5),td:nth-child(5){display:none}
+  th:nth-child(1){width:76px}th:nth-child(2){width:auto}th:nth-child(3){width:86px}
 }
 @media(prefers-reduced-motion:reduce){.fog{animation:none}}
