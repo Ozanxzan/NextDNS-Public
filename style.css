@@ -102,3 +102,11 @@ footer{padding:56px clamp(20px,5vw,64px) 40px;color:var(--muted);font-size:14px;
 .chart-box{position:relative}
 #chart-tip{position:absolute;pointer-events:none;background:rgba(4,20,26,.94);border:1px solid var(--line);
   border-radius:6px;padding:8px 11px;font-size:13px;line-height:1.45;white-space:nowrap;z-index:2}
+
+.hero-right{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.ranges{display:flex;gap:4px;background:rgba(4,20,26,.55);border:1px solid var(--line);border-radius:999px;padding:3px}
+.ranges button{appearance:none;border:0;background:transparent;color:var(--muted);font:600 13px ui-monospace,monospace;
+  padding:5px 12px;border-radius:999px;cursor:pointer}
+.ranges button.on{background:rgba(63,214,192,.18);color:#3fd6c0}
+.ranges button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@media(max-width:640px){.ranges button{padding:5px 9px;font-size:12px}}

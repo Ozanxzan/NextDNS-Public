@@ -36,11 +36,15 @@ function drawChart(data){
     ctx.fillRect(x0, padT + plotH - hTotal, w, hTotal);
     ctx.fillStyle = '#e8324a';
     ctx.fillRect(x0, padT + plotH - hBlocked, w, hBlocked);
-    if (i % 3 === 0 || i === data.length - 1){
-      const t = new Date(x.time).toLocaleTimeString('id-ID',
-        {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur'});
+    const labelEvery = data.length > 14 ? 5 : data.length > 8 ? 3 : 1;
+    if (i % labelEvery === 0 || i === data.length - 1){
+      const daily = RANGE === '7d' || RANGE === '30d' || RANGE === 'all';
+      const t = daily
+        ? new Date(x.time).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', timeZone: 'Asia/Kuala_Lumpur'})
+        : new Date(x.time).toLocaleTimeString('id-ID',
+            {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur'}).replace(':', '.');
       ctx.fillStyle = '#9db8b4'; ctx.textAlign = 'center';
-      ctx.fillText(t.replace(':', '.'), x0 + w / 2, H - 14);
+      ctx.fillText(t, x0 + w / 2, H - 14);
     }
     if (i === peak){
       ctx.fillStyle = '#d8b36a'; ctx.textAlign = 'center';
@@ -57,9 +61,12 @@ function chartTip(ev){
   const i = Math.floor((px - c._geom.padL) / c._geom.bw);
   if (i < 0 || i >= CHART.length){ tip.hidden = true; return; }
   const x = CHART[i];
-  const t = new Date(x.time).toLocaleTimeString('id-ID',
-    {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur'});
-  tip.innerHTML = `${esc(t.replace(':', '.'))}<br>All ${fmt(x.total)}<br>Blocked ${fmt(x.blocked)}`;
+  const daily = RANGE === '7d' || RANGE === '30d' || RANGE === 'all';
+  const t = daily
+    ? new Date(x.time).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', timeZone: 'Asia/Kuala_Lumpur'})
+    : new Date(x.time).toLocaleTimeString('id-ID',
+        {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur'}).replace(':', '.');
+  tip.innerHTML = `${esc(t)}<br>All ${fmt(x.total)}<br>Blocked ${fmt(x.blocked)}`;
   tip.hidden = false;
   const boxW = c.parentElement.clientWidth;
   tip.style.left = Math.min(Math.max(ev.clientX - r.left + 14, 0), boxW - 150) + 'px';
@@ -156,22 +163,51 @@ function animateCounter(key, el, target, suffix = ''){
   counterFrames[key] = requestAnimationFrame(tick);
 }
 let headlineBlocked = 0;
+let headlineIndex = 0;
+let RANGE = '24h';
+const RANGE_LABEL = {
+  '30m': { id: 'Query 30 menit', en: 'in 30 minutes', idn: 'dalam 30 menit', jp: '30分で',
+           chart: 'Queries per minute, last 30 minutes', big: 'Blocked in 30 minutes' },
+  '6h': { id: 'Query 6 jam', en: 'in 6 hours', idn: 'dalam 6 jam', jp: '6時間で',
+          chart: 'Queries per 10 minutes, last 6 hours', big: 'Blocked in 6 hours' },
+  '24h': { id: 'Query 24 jam', en: 'today', idn: 'hari ini', jp: '今日',
+           chart: 'Queries per hour, last 24 hours', big: 'Blocked in 24 hours' },
+  '7d': { id: 'Query 7 hari', en: 'in 7 days', idn: 'dalam 7 hari', jp: '7日間で',
+          chart: 'Queries per day, last 7 days', big: 'Blocked in 7 days' },
+  '30d': { id: 'Query 30 hari', en: 'in 30 days', idn: 'dalam 30 hari', jp: '30日間で',
+           chart: 'Queries per day, last 30 days', big: 'Blocked in 30 days' },
+  'all': { id: 'Query all time', en: 'all time', idn: 'sepanjang waktu', jp: 'これまでに',
+           chart: 'Queries per day, last 30 days', big: 'Blocked all time' }
+};
+
+function headlineLine(i){
+  const rl = RANGE_LABEL[RANGE] || RANGE_LABEL['24h'];
+  return [
+    `<span class="n">${fmt(headlineBlocked)}</span> queries blocked ${rl.en}`,
+    `<span class="n">${fmt(headlineBlocked)}</span> query diblokir ${rl.idn}`,
+    `${rl.jp} <span class="n">${fmt(headlineBlocked)}</span> 件をブロック`
+  ][i];
+}
 
 function load(){
 Promise.all([
-  fetch('/api/dashboard').then(r => r.json()),
+  fetch('/api/dashboard?range=' + RANGE).then(r => r.json()),
   fetch('/api/public?range=cumulative').then(r => r.json()).catch(() => null)
 ]).then(([d, pub]) => {
   const s = d.status_24h;
   document.getElementById('gen').textContent =
     new Date(d.generated_at).toLocaleString('id-ID', {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) + ' MYT';
+  const rl = RANGE_LABEL[RANGE] || RANGE_LABEL['24h'];
+  document.getElementById('s-total-label').textContent = rl.id;
+  document.getElementById('chart-title').textContent = rl.chart;
+  document.getElementById('big-blocked-label').textContent = rl.big;
   animateCounter('s-total', document.getElementById('s-total'), s.total);
   animateCounter('s-blocked', document.getElementById('s-blocked'), s.blocked,
     ' · ' + s.blocked_pct.toFixed(1).replace('.', ',') + '%');
   animateCounter('s-default', document.getElementById('s-default'), s.default);
   if (pub && pub.queries) animateCounter('s-all', document.getElementById('s-all'), pub.queries);
   animateCounter('big-blocked', document.getElementById('big-blocked'), s.blocked);
-  animateCounter('big-7d', document.getElementById('big-7d'), d.status_7d.blocked);
+  if (pub && pub.blocked) animateCounter('big-7d', document.getElementById('big-7d'), pub.blocked);
   document.getElementById('rope').innerHTML =
     [['Blocked', s.blocked], ['Passed', s.default], ['Allowed', s.allowed], ['Relay', s.relayed]]
     .map(([n,v]) => `<div><b>${n}</b><span data-k="rope-${n}"></span> queries</div>`).join('');
@@ -179,20 +215,19 @@ Promise.all([
     .forEach(([n,v]) => animateCounter('rope-' + n,
       document.querySelector(`[data-k="rope-${n}"]`), v));
   headlineBlocked = s.blocked;
+  if (headlineTimer) {
+    document.getElementById('headline').innerHTML = headlineLine(headlineIndex);
+  }
   animateCounter('headline', document.querySelector('#headline .n'), s.blocked);
 
   // judul berganti bahasa, meniru video
   const h = document.getElementById('headline');
   if (!headlineTimer) {
-    const line = i => [
-      `<span class="n">${fmt(headlineBlocked)}</span> queries blocked today`,
-      `<span class="n">${fmt(headlineBlocked)}</span> query diblokir hari ini`,
-      `今日 <span class="n">${fmt(headlineBlocked)}</span> 件をブロック`
-    ][i];
-    let i = 0; h.innerHTML = line(0);
+    h.innerHTML = headlineLine(0);
     animateCounter('headline', h.querySelector('.n'), headlineBlocked);
     headlineTimer = setInterval(() => { h.classList.add('swap');
-      setTimeout(() => { i = (i+1) % 3; h.innerHTML = line(i); h.classList.remove('swap'); }, 460);
+      setTimeout(() => { headlineIndex = (headlineIndex+1) % 3;
+        h.innerHTML = headlineLine(headlineIndex); h.classList.remove('swap'); }, 460);
     }, 4200);
   }
 
@@ -217,6 +252,15 @@ Promise.all([
 }
 load();
 setInterval(load, 30000);
+
+document.querySelectorAll('#ranges button').forEach(btn =>
+  btn.addEventListener('click', () => {
+    if (btn.dataset.range === RANGE) return;
+    RANGE = btn.dataset.range;
+    document.querySelectorAll('#ranges button').forEach(b =>
+      b.classList.toggle('on', b === btn));
+    load();
+  }));
 
 const chartEl = document.getElementById('chart');
 chartEl.addEventListener('pointermove', chartTip);

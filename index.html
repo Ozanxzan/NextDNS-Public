@@ -9,7 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div class="fog" aria-hidden="true"></div>
@@ -21,12 +21,22 @@
     <div class="shade"></div>
     <div class="hero-in brand">
       <b>dns.nazuaf.com</b>
-      <span>NextDNS Pro · data <span id="gen">…</span></span>
+      <div class="hero-right">
+        <span>NextDNS Pro · data <span id="gen">…</span></span>
+        <nav class="ranges" id="ranges" aria-label="Rentang waktu">
+          <button type="button" data-range="30m">30m</button>
+          <button type="button" data-range="6h">6h</button>
+          <button type="button" data-range="24h" class="on">24h</button>
+          <button type="button" data-range="7d">7d</button>
+          <button type="button" data-range="30d">30d</button>
+          <button type="button" data-range="all">All</button>
+        </nav>
+      </div>
     </div>
     <div class="hero-mid">
       <h1 id="headline">Memuat data NextDNS…</h1>
       <div class="hero-stats">
-        <div><span>Query 24 jam</span><strong id="s-total">…</strong></div>
+        <div><span id="s-total-label">Query 24 jam</span><strong id="s-total">…</strong></div>
         <div class="blocked"><span>Diblokir</span><strong id="s-blocked">…</strong></div>
         <div><span>Lolos</span><strong id="s-default">…</strong></div>
         <div><span>All time</span><strong id="s-all">…</strong></div>
@@ -38,7 +48,7 @@
   <div class="wrap">
     <section id="domain">
       <h2>Busiest domains</h2>
-      <p class="sub">What devices on this profile asked for most in the last 24 hours, and what got stopped most.</p>
+      <p class="sub">What devices on this profile asked for most in the selected range, and what got stopped most.</p>
       <div class="cols">
         <div><h3>Most asked</h3><ul class="rows" id="top-domains"></ul></div>
         <div><h3>Most blocked</h3><ul class="rows red" id="top-blocked"></ul></div>
@@ -75,13 +85,13 @@
     </section>
 
     <section id="grafik">
-      <h2>Queries per hour, last 24 hours</h2>
-      <p class="sub">Slim hourly bars. Bar height is all queries, the red part at the bottom is what got blocked. Touch a bar to see that hour in numbers.</p>
+      <h2 id="chart-title">Queries per hour, last 24 hours</h2>
+      <p class="sub">Slim bars for the selected range. Bar height is all queries, the red part at the bottom is what got blocked. Touch a bar to see its numbers.</p>
       <div class="chart-legend"><span><i class="sw cy"></i>All queries</span><span><i class="sw rd"></i>Blocked</span></div>
       <div class="chart-box"><canvas id="chart" width="1120" height="440" role="img" aria-label="Chart of queries per hour over the last 24 hours"></canvas><div id="chart-tip" hidden></div></div>
       <div class="big">
-        <div class="b"><span>Blocked in 24 hours</span><strong id="big-blocked">…</strong></div>
-        <div class="a"><span>Blocked in 7 days</span><strong id="big-7d">…</strong></div>
+        <div class="b"><span id="big-blocked-label">Blocked in 24 hours</span><strong id="big-blocked">…</strong></div>
+        <div class="a"><span>Blocked all time</span><strong id="big-7d">…</strong></div>
       </div>
     </section>
 
@@ -108,6 +118,6 @@
   </footer>
 </main>
 
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

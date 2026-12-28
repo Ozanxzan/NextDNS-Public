@@ -8,8 +8,22 @@
  * into one NextDNS API fan-out per visitor.
  */
 export async function onRequest(context) {
+  const RANGES = {
+    "30m": { from: "-30m", interval: "1m" },
+    "6h": { from: "-6h", interval: "10m" },
+    "24h": { from: "-24h", interval: "1h" },
+    "7d": { from: "-7d", interval: "1d" },
+    "30d": { from: "-30d", interval: "1d" },
+    // All Time: headline totals, reasons and encryption come from our own
+    // cumulative KV counter (since 19 Nov 2026); breakdowns NextDNS only
+    // retains about 30 days, so those sections use the 30d window.
+    "all": { from: "-30d", interval: "1d" }
+  };
+  const rangeKey = new URL(context.request.url).searchParams.get("range");
+  const range = RANGES[rangeKey] ? rangeKey : "24h";
+  const { from, interval } = RANGES[range];
   const cache = caches.default;
-  const cacheKey = new Request(new URL("/api/dashboard", context.request.url));
+  const cacheKey = new Request(new URL("/api/dashboard?range=" + range, context.request.url));
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
 
@@ -30,30 +44,30 @@ export async function onRequest(context) {
   const top = (j, field) => rows(j).slice(0, 10)
     .map(r => ({ name: r[field] ?? null, queries: num(r.queries) }));
 
-  const [status24, status7, domains, blockedDomains, reasons, devices,
+  const q = `?from=${from}&limit=`;
+  const [status24, domains, blockedDomains, reasons, devices,
     protocols, encryption, queryTypes, countries, companies, ips,
     profileJson, seriesJson] = await Promise.all([
-    get("/analytics/status?from=-24h&limit=100"),
-    get("/analytics/status?from=-7d&limit=100"),
-    get("/analytics/domains?from=-24h&limit=10"),
-    get("/analytics/domains?from=-24h&status=blocked&limit=10"),
-    get("/analytics/reasons?from=-24h&limit=10"),
-    get("/analytics/devices?from=-24h&limit=10"),
-    get("/analytics/protocols?from=-24h&limit=10"),
-    get("/analytics/encryption?from=-24h&limit=10"),
-    get("/analytics/queryTypes?from=-24h&limit=10"),
-    get("/analytics/destinations?from=-24h&type=countries&limit=10"),
-    get("/analytics/destinations?from=-24h&type=gafam&limit=10"),
-    get("/analytics/ips?from=-24h&limit=8"),
+    get(`/analytics/status${q}100`),
+    get(`/analytics/domains${q}10`),
+    get(`/analytics/domains${q}10&status=blocked`),
+    get(`/analytics/reasons${q}10`),
+    get(`/analytics/devices${q}10`),
+    get(`/analytics/protocols${q}10`),
+    get(`/analytics/encryption${q}10`),
+    get(`/analytics/queryTypes${q}10`),
+    get(`/analytics/destinations${q}10&type=countries`),
+    get(`/analytics/destinations${q}10&type=gafam`),
+    get(`/analytics/ips${q}8`),
     get(""),
-    get("/analytics/status;series?from=-24h&interval=1h&alignment=clock&partials=all&limit=500")
+    get(`/analytics/status;series?from=${from}&interval=${interval}&alignment=clock&partials=all&limit=500`)
   ]);
 
   if (!status24) return json({ error: "Unable to fetch NextDNS statistics." }, 502);
 
   const times = seriesJson?.meta?.series?.times || [];
   const seriesRows = rows(seriesJson);
-  // Drop the first partial hour so the chart starts on a full hour.
+  // Drop the first partial bucket so the chart starts on a full one.
   const perHour = times.slice(1).map((time, i) => ({
     time,
     total: seriesRows.reduce((n, r) => n + num(Array.isArray(r.queries) ? r.queries[i + 1] : 0), 0),
@@ -64,18 +78,39 @@ export async function onRequest(context) {
 
   const blocklists = profileJson?.data?.privacy?.blocklists || [];
 
+  let status = statusTotals(rows(status24));
+  let topReasons = top(reasons, "name");
+  let encryptionRows = rows(encryption)
+    .map(r => ({ name: (r.encrypted === true || String(r.encrypted).toLowerCase() === 'true') ? 'Encrypted' : 'Not encrypted', queries: num(r.queries) }));
+  if (range === "all" && context.env.CUMULATIVE) {
+    try {
+      const counter = await context.env.CUMULATIVE.get("counter", "json");
+      if (counter && counter.total) {
+        const total = num(counter.total), blocked = num(counter.blocked);
+        const allowed = num(counter.allowed), relayed = num(counter.relayed);
+        status = { total, blocked, allowed, relayed,
+          default: Math.max(0, total - blocked - allowed - relayed) };
+        for (const k of ["default", "blocked", "allowed", "relayed"])
+          status[k + "_pct"] = total ? Math.round(10000 * status[k] / total) / 100 : 0;
+        topReasons = Object.entries(counter.reasons || {})
+          .map(([name, q]) => ({ name, queries: num(q) }))
+          .sort((a, b) => b.queries - a.queries).slice(0, 10);
+        encryptionRows = [{ name: "Encrypted", queries: Math.min(num(counter.encrypted), total) }];
+      }
+    } catch (_) { /* fall back to the 30d window */ }
+  }
+
   const res = json({
     generated_at: new Date().toISOString(),
-    status_24h: statusTotals(rows(status24)),
-    status_7d: statusTotals(rows(status7)),
+    range,
+    status_24h: status,
     top_domains: top(domains, "domain"),
     top_blocked: top(blockedDomains, "domain"),
-    top_reasons: top(reasons, "name"),
+    top_reasons: topReasons,
     devices: rows(devices).slice(0, 10)
       .map(r => ({ name: r.name || "Unnamed device", queries: num(r.queries) })),
     protocols: top(protocols, "protocol"),
-    encryption: rows(encryption)
-      .map(r => ({ name: (r.encrypted === true || String(r.encrypted).toLowerCase() === 'true') ? 'Encrypted' : 'Not encrypted', queries: num(r.queries) })),
+    encryption: encryptionRows,
     query_types: rows(queryTypes).slice(0, 10)
       .map(r => ({ name: r.name ?? null, type: r.type ?? null, queries: num(r.queries) })),
     countries: rows(countries).slice(0, 10)
