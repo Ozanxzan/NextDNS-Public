@@ -433,26 +433,47 @@ let headlineIndex = 0;
 let RANGE = '24h';
 const RANGE_LABEL = {
   '30m': { id: 'Query 30 menit', en: 'in 30 minutes', idn: 'dalam 30 menit', jp: '30分で',
+           zh: '30分钟内', ar: 'خلال 30 دقيقة', ko: '30분 동안', hi: 'पिछले 30 मिनट में', pt: 'em 30 minutos', ru: 'за 30 минут',
            chart: 'Queries per minute, last 30 minutes', big: 'Blocked in 30 minutes' },
   '6h': { id: 'Query 6 jam', en: 'in 6 hours', idn: 'dalam 6 jam', jp: '6時間で',
+           zh: '6小时内', ar: 'خلال 6 ساعات', ko: '6시간 동안', hi: 'पिछले 6 घंटों में', pt: 'em 6 horas', ru: 'за 6 часов',
           chart: 'Queries per 10 minutes, last 6 hours', big: 'Blocked in 6 hours' },
   '24h': { id: 'Query 24 jam', en: 'today', idn: 'hari ini', jp: '今日',
+           zh: '今天', ar: 'اليوم', ko: '오늘', hi: 'आज', pt: 'hoje', ru: 'сегодня',
            chart: 'Queries per hour, last 24 hours', big: 'Blocked in 24 hours' },
   '7d': { id: 'Query 7 hari', en: 'in 7 days', idn: 'dalam 7 hari', jp: '7日間で',
+           zh: '7天内', ar: 'خلال 7 أيام', ko: '7일 동안', hi: 'पिछले 7 दिनों में', pt: 'em 7 dias', ru: 'за 7 дней',
           chart: 'Queries per day, last 7 days', big: 'Blocked in 7 days' },
   '30d': { id: 'Query 30 hari', en: 'in 30 days', idn: 'dalam 30 hari', jp: '30日間で',
+           zh: '30天内', ar: 'خلال 30 يومًا', ko: '30일 동안', hi: 'पिछले 30 दिनों में', pt: 'em 30 dias', ru: 'за 30 дней',
            chart: 'Queries per day, last 30 days', big: 'Blocked in 30 days' },
   'all': { id: 'Query all time', en: 'all time', idn: 'sepanjang waktu', jp: 'これまでに',
+           zh: '迄今为止', ar: 'منذ البداية', ko: '누적', hi: 'कुल मिलाकर', pt: 'em todo o período', ru: 'за всё время',
            chart: 'Queries per day, last 30 days', big: 'Blocked all time' }
 };
 
+// Judul berganti 9 bahasa: Inggris, Indonesia, Jepang, Cina, Arab,
+// Korea, Hindi, Portugis, Rusia. Indeks 4 (Arab) tampil kanan ke kiri.
+const HEADLINE_COUNT = 9;
 function headlineLine(i){
   const rl = RANGE_LABEL[RANGE] || RANGE_LABEL['24h'];
+  const n = `<span class="n">${fmt(headlineBlocked)}</span>`;
   return [
-    `<span class="n">${fmt(headlineBlocked)}</span> queries blocked ${rl.en}`,
-    `<span class="n">${fmt(headlineBlocked)}</span> query diblokir ${rl.idn}`,
-    `${rl.jp} <span class="n">${fmt(headlineBlocked)}</span> 件をブロック`
+    `${n} queries blocked ${rl.en}`,
+    `${n} query diblokir ${rl.idn}`,
+    `${rl.jp} ${n} 件をブロック`,
+    `${rl.zh}已拦截 ${n} 条查询`,
+    `تم حظر ${n} من استعلامات DNS ${rl.ar}`,
+    `${rl.ko} ${n}개의 쿼리가 차단되었습니다`,
+    `${rl.hi} ${n} क्वेरी ब्लॉक की गईं`,
+    `${n} consultas bloqueadas ${rl.pt}`,
+    `Заблокировано ${n} запросов ${rl.ru}`
   ][i];
+}
+function setHeadline(i){
+  const h = document.getElementById('headline');
+  h.dir = i === 4 ? 'rtl' : 'ltr';
+  h.innerHTML = headlineLine(i);
 }
 
 function load(){
@@ -481,18 +502,18 @@ Promise.all([
       document.querySelector(`[data-k="rope-${n}"]`), v));
   headlineBlocked = s.blocked;
   if (headlineTimer) {
-    document.getElementById('headline').innerHTML = headlineLine(headlineIndex);
+    setHeadline(headlineIndex);
   }
   animateCounter('headline', document.querySelector('#headline .n'), s.blocked);
 
   // judul berganti bahasa, meniru video
   const h = document.getElementById('headline');
   if (!headlineTimer) {
-    h.innerHTML = headlineLine(0);
+    setHeadline(0);
     animateCounter('headline', h.querySelector('.n'), headlineBlocked);
     headlineTimer = setInterval(() => { h.classList.add('swap');
-      setTimeout(() => { headlineIndex = (headlineIndex+1) % 3;
-        h.innerHTML = headlineLine(headlineIndex); h.classList.remove('swap'); }, 460);
+      setTimeout(() => { headlineIndex = (headlineIndex+1) % HEADLINE_COUNT;
+        setHeadline(headlineIndex); h.classList.remove('swap'); }, 460);
     }, 4200);
   }
 
